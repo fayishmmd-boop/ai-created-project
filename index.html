@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>FinWise - Expense & Income Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+
+    <div class="app-container">
+        <div class="app-header">
+            <div class="app-icon">💰</div>
+            <div class="app-title">
+                <h1>FinWise</h1>
+                <p class="subtitle">Smart Expense & Income Tracking</p>
+            </div>
+        </div>
+
+        <div class="summary-cards">
+            <div class="summary-card income-card">
+                <div class="card-icon">📈</div>
+                <div class="card-content">
+                    <h3>Total Income</h3>
+                    <p class="amount">₹{{ "%.2f"|format(total_income) }}</p>
+                    <span class="period">This Month</span>
+                </div>
+            </div>
+            <div class="summary-card expense-card">
+                <div class="card-icon">📉</div>
+                <div class="card-content">
+                    <h3>Total Expenses</h3>
+                    <p class="amount">₹{{ "%.2f"|format(total_expenses) }}</p>
+                    <span class="period">This Month</span>
+                </div>
+            </div>
+            <div class="summary-card balance-card ${{ 'positive' if net_balance >= 0 else 'negative' }}">
+                <div class="card-icon">${{ '💚' if net_balance >= 0 else '💔' }}</div>
+                <div class="card-content">
+                    <h3>Net Balance</h3>
+                    <p class="amount">₹{{ "%.2f"|format(net_balance) }}</p>
+                    <span class="period">This Month</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="period-toggle-card">
+            <h2><i class="fas fa-calendar-alt"></i> View Expenses By</h2>
+            <div class="period-buttons">
+                <a href="?period=category" class="period-btn {{ 'active' if current_period == 'category' else '' }}">
+                    <i class="fas fa-tags"></i> Category
+                </a>
+                <a href="?period=day" class="period-btn {{ 'active' if current_period == 'day' else '' }}">
+                    <i class="fas fa-calendar-day"></i> Day
+                </a>
+                <a href="?period=month" class="period-btn {{ 'active' if current_period == 'month' else '' }}">
+                    <i class="fas fa-calendar-week"></i> Month
+                </a>
+                <a href="?period=year" class="period-btn {{ 'active' if current_period == 'year' else '' }}">
+                    <i class="fas fa-calendar"></i> Year
+                </a>
+            </div>
+        </div>
+            <form action="/add" method="post">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="type">Type</label>
+                        <select name="type" id="type" required>
+                            <option value="expense">💸 Expense</option>
+                            <option value="income">💰 Income</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="amount">Amount</label>
+                        <input type="number" name="amount" id="amount" placeholder="0.00" step="0.01" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="category">Category</label>
+                        <input type="text" name="category" id="category" placeholder="e.g., Food, Transport" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="date">Date</label>
+                        <input type="date" name="date" id="date" required>
+                    </div>
+                </div>
+                <input type="hidden" name="entry_id" id="entry_id">
+                <div class="form-actions">
+                    <button type="submit" id="submitBtn" class="btn-primary">
+                        <i class="fas fa-save"></i> Add Entry
+                    </button>
+                    <button type="button" onclick="cancelEdit()" id="cancelBtn" class="btn-secondary" style="display:none;">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="transactions-section">
+            <h2><i class="fas fa-list-ul"></i> Recent Transactions</h2>
+
+            {% if expenses %}
+            <div class="transaction-category">
+                <h3><i class="fas fa-arrow-down"></i> Expenses</h3>
+                {% for category, exps in expenses.items() %}
+                <div class="category-card expense-category">
+                    <div class="category-header">
+                        <div class="category-icon">{{ category|get_category_icon }}</div>
+                        <div class="category-info">
+                            <h4>{{ category|title }}</h4>
+                            <span class="transaction-count">{{ exps|length }} transaction{{ 's' if exps|length != 1 else '' }}</span>
+                        </div>
+                        <div class="category-total">
+                            ₹{{ "%.2f"|format(exps|sum_amounts) }}
+                        </div>
+                    </div>
+                    <div class="transaction-list">
+                        {% for exp in exps %}
+                        <div class="transaction-item">
+                            <div class="transaction-details">
+                                <span class="transaction-amount">₹{{ exp[1] }}</span>
+                                <span class="transaction-date">{{ exp[3] }}</span>
+                            </div>
+                            <button onclick="editEntry('{{ exp[0] }}', '{{ exp[1] }}', '{{ exp[2] }}', '{{ exp[3] }}', '{{ exp[4] }}')" class="edit-btn">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if income %}
+            <div class="transaction-category">
+                <h3><i class="fas fa-arrow-up"></i> Income</h3>
+                {% for category, incs in income.items() %}
+                <div class="category-card income-category">
+                    <div class="category-header">
+                        <div class="category-icon">{{ category|get_category_icon }}</div>
+                        <div class="category-info">
+                            <h4>{{ category|title }}</h4>
+                            <span class="transaction-count">{{ incs|length }} transaction{{ 's' if incs|length != 1 else '' }}</span>
+                        </div>
+                        <div class="category-total income-total">
+                            ₹{{ "%.2f"|format(incs|sum_amounts) }}
+                        </div>
+                    </div>
+                    <div class="transaction-list">
+                        {% for inc in incs %}
+                        <div class="transaction-item">
+                            <div class="transaction-details">
+                                <span class="transaction-amount">₹{{ inc[1] }}</span>
+                                <span class="transaction-date">{{ inc[3] }}</span>
+                            </div>
+                            <button onclick="editEntry('{{ inc[0] }}', '{{ inc[1] }}', '{{ inc[2] }}', '{{ inc[3] }}', '{{ inc[4] }}')" class="edit-btn">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if not expenses and not income %}
+            <div class="empty-state">
+                <div class="empty-icon">📊</div>
+                <h3>No transactions yet</h3>
+                <p>Add your first expense or income entry above to get started!</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="danger-zone">
+            <button type="button" class="btn-danger" onclick="showModal()">
+                <i class="fas fa-trash-alt"></i> Clear All Data
+            </button>
+        </div>
+
+        <form id="clearForm" action="/clear" method="post" style="display:none;"></form>
+
+        <!-- Modal -->
+        <div id="confirmModal" class="modal">
+            <div class="modal-content">
+                <h3>Confirm Action</h3>
+                <p>Are you sure you want to clear all expenses and income data? This action cannot be undone.</p>
+                <div class="modal-buttons">
+                    <button class="cancel-btn" onclick="hideModal()">Cancel</button>
+                    <button class="confirm-btn" onclick="confirmClear()">Clear All</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <script>
+            function showModal() {
+                document.getElementById('confirmModal').style.display = 'block';
+            }
+
+            function hideModal() {
+                document.getElementById('confirmModal').style.display = 'none';
+            }
+
+            function confirmClear() {
+                document.getElementById('clearForm').submit();
+            }
+
+            function editEntry(id, amount, category, date, type) {
+                document.querySelector('select[name="type"]').value = type;
+                document.querySelector('input[name="amount"]').value = amount;
+                document.querySelector('input[name="category"]').value = category;
+                document.querySelector('input[name="date"]').value = date;
+                document.getElementById('entry_id').value = id;
+                document.getElementById('submitBtn').textContent = 'Update Entry';
+                document.getElementById('cancelBtn').style.display = 'inline-block';
+                window.scrollTo(0, 0);
+            }
+
+            function cancelEdit() {
+                document.getElementById('entry_id').value = '';
+                document.getElementById('submitBtn').textContent = 'Add Entry';
+                document.getElementById('cancelBtn').style.display = 'none';
+                document.querySelector('form').reset();
+            }
+
+            // Close modal when clicking outside
+            window.onclick = function(event) {
+                var modal = document.getElementById('confirmModal');
+                if (event.target == modal) {
+                    modal.style.display = 'none';
+                }
+            }
+        </script>
